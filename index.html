@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5d63">
+<link rel="manifest" href="manifest.json">
+<title>Manos que hablan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#eef3f3);--soft:light-dark(#eef4f4,#16222a);--line:light-dark(#d5dfe0,#2a3a40);--teal:#0b5d63;--acc:#f2a33a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--teal);color:#fff}
+header h1{font-size:20px;margin:0;flex:1}
+nav{display:flex;gap:4px}
+nav button{background:transparent;color:#fff;border:1px solid #ffffff66}
+nav button[aria-pressed=true]{background:#fff;color:var(--teal)}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:12px;border:0;background:var(--teal);color:#fff;cursor:pointer}
+button.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button.hot{background:var(--acc);color:#14161a}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+main{max-width:900px;margin:0 auto;padding:12px 16px 32px}
+.cam{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;max-height:58vh;margin:0 auto}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam.mirror video,.cam.mirror canvas{transform:scaleX(-1)}
+.badge{position:absolute;left:12px;right:12px;bottom:12px;text-align:center;font-size:28px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000}
+.status{position:absolute;top:10px;left:10px;right:10px;font-size:14px;color:#fff;background:#0009;border-radius:8px;padding:4px 10px}
+.status:empty{display:none}
+.count{position:absolute;inset:0;display:grid;place-items:center;font-size:96px;font-weight:700;color:var(--acc);text-shadow:0 4px 12px #000;pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.phrase{min-height:56px;font-size:26px;font-weight:700;padding:10px 14px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.phrase:empty::before{content:"Aquí aparece lo que se signa";font-weight:400;font-size:17px;opacity:.6}
+.heard{min-height:120px;font-size:30px;line-height:1.25;font-weight:700;padding:14px;border-radius:12px;background:#14161a;color:#fff}
+.heard:empty::before{content:"Pulsa «Escuchar» y lo que diga la persona oyente aparecerá aquí, en grande.";font-weight:400;font-size:17px;opacity:.7}
+.heard i{opacity:.6;font-style:normal}
+h2{font-size:22px;margin:20px 0 6px}
+p.note{font-size:15px;opacity:.8;margin:4px 0}
+ul.signs{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+ul.signs li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:12px}
+ul.signs b{flex:1;font-size:19px}
+ul.signs span{font-size:14px;opacity:.7}
+.meter{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.meter div{height:100%;background:var(--acc);width:0}
+textarea{width:100%;min-height:90px;font:14px/1.4 monospace;border-radius:12px;border:1px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+#cands{min-height:44px;margin:8px 0 0}
+#cands button{background:var(--soft);color:var(--ink);border:1px solid var(--line);font-weight:400}
+#cands button b{font-weight:700}
+#cands button small{opacity:.6;margin-left:6px}
+.credit{margin-top:28px}
+.credit a{color:inherit}
+.toggle{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.toggle input{width:22px;height:22px;min-height:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Manos que hablan</h1>
+  <nav>
+    <button id="tabTalk" aria-pressed="true">Conversar</button>
+    <button id="tabSigns" aria-pressed="false">Mis signos</button>
+  </nav>
+</header>
+<main>
+  <div class="cam" id="cam">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="status" id="status">Pulsa «Activar cámara» para empezar.</div>
+    <div class="badge" id="badge"></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="row">
+    <button id="startCam">Activar cámara</button>
+    <button id="flip" class="alt" disabled>Cambiar cámara</button>
+  </div>
+
+  <section id="talk">
+    <div class="row" id="cands" aria-label="Signos posibles"></div>
+    <label class="toggle"><input type="checkbox" id="useLSE" checked> Diccionario LSE (300 signos, sobre todo de salud)</label>
+    <p class="note" id="lseNote"></p>
+    <h2>Lo que se signa</h2>
+    <div class="phrase" id="phrase" aria-live="polite"></div>
+    <div class="row">
+      <button id="speak" class="hot">Decir en voz alta</button>
+      <button id="undo" class="alt">Quitar última</button>
+      <button id="clear" class="alt">Borrar</button>
+    </div>
+    <h2>Lo que se dice</h2>
+    <div class="heard" id="heard" aria-live="polite"></div>
+    <div class="row">
+      <button id="listen">Escuchar</button>
+      <button id="clearHeard" class="alt">Limpiar</button>
+    </div>
+    <p class="note" id="srNote"></p>
+  </section>
+
+  <section id="signs" hidden>
+    <h2>Enseña un signo a la app</h2>
+    <p class="note">Escribe qué significa, pulsa «Grabar» y haz el signo frente a la cámara durante 2 segundos. Graba cada signo 3 o 4 veces, con pequeñas variaciones, para que lo reconozca mejor.</p>
+    <div class="row">
+      <input id="word" placeholder="Por ejemplo: hola, gracias, ¿dónde está el baño?" style="flex:1 1 240px" autocomplete="off">
+      <button id="record" disabled>Grabar</button>
+    </div>
+    <div class="meter"><div id="meter"></div></div>
+    <ul class="signs" id="list"></ul>
+    <p class="note" id="empty">Todavía no hay signos. Empieza por los más útiles: hola, gracias, sí, no, ayuda.</p>
+    <h2>Copia de seguridad</h2>
+    <p class="note">Los signos se guardan solo en este móvil. Copia este texto para llevarlos a otro dispositivo, o pega aquí uno para importarlos.</p>
+    <textarea id="backup" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="copy" class="alt">Copiar</button>
+      <button id="import" class="alt">Importar lo pegado</button>
+      <button id="wipe" class="alt">Borrar todos</button>
+    </div>
+    <p class="note" id="bmsg"></p>
+  </section>
+  <p class="note credit">El diccionario de LSE usa el conjunto de datos <a href="https://zenodo.org/records/13691887">SWL-LSE de SignaMed</a> (licencia CC BY 4.0). Es un prototipo: puede equivocarse, así que comprueba lo importante.</p>
+</main>
+
+<script type="module">
+import {FilesetResolver, HandLandmarker, PoseLandmarker} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs";
+import {frameFeatures, loadLSE, LSERecognizer} from "./lse.js";
+{
+const $ = id => document.getElementById(id);
+const KEY = "signos-v1";
+const HAND = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+
+// ---------- Almacén de signos ----------
+let db = {};               // { palabra: [ vector, vector, ... ] }
+try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} renderList(); };
+
+function renderList(){
+  const words = Object.keys(db).sort((a,b)=>a.localeCompare(b,"es"));
+  $("empty").hidden = words.length > 0;
+  $("list").replaceChildren(...words.map(w => {
+    const li = document.createElement("li");
+    const b = document.createElement("b"); b.textContent = w;
+    const s = document.createElement("span"); s.textContent = `${db[w].length} muestras`;
+    const del = document.createElement("button"); del.className = "alt"; del.textContent = "Borrar";
+    del.onclick = () => { delete db[w]; save(); };
+    li.append(b, s, del); return li;
+  }));
+  $("backup").value = JSON.stringify(db);
+}
+
+// ---------- Rasgos de una imagen ----------
+// Por cada mano (derecha e izquierda en su hueco fijo): 21 puntos relativos a la muñeca,
+// escalados por el tamaño de la palma, más la posición de la muñeca en la imagen.
+function features(res){
+  const slots = { Right: null, Left: null };
+  res.landmarks.forEach((lm, i) => {
+    const side = res.handedness[i]?.[0]?.categoryName || "Right";
+    if (!slots[side]) slots[side] = lm; else slots[side === "Right" ? "Left" : "Right"] ??= lm;
+  });
+  const v = [];
+  for (const side of ["Right","Left"]) {
+    const lm = slots[side];
+    if (!lm) { for (let i=0;i<63;i++) v.push(0); continue; }   // 20 puntos x 3 + presencia + posición
+    const w = lm[0], m = lm[9];
+    const size = Math.hypot(m.x-w.x, m.y-w.y, m.z-w.z) || 1e-6;
+    for (const p of lm.slice(1)) v.push((p.x-w.x)/size, (p.y-w.y)/size, (p.z-w.z)/size);
+    v.push(1);                          // mano presente
+    v.push((w.x-.5)*2, (w.y-.5)*2);     // dónde está la mano
+  }
+  return v.map(x => Math.round(x*1000)/1000);
+}
+const dist = (a,b) => { let s=0; const n=Math.min(a.length,b.length); for(let i=0;i<n;i++){const d=a[i]-b[i]; s+=d*d;} return Math.sqrt(s); };
+
+// k vecinos más cercanos con umbral: si nada se parece lo bastante, no se dice nada.
+function classify(v){
+  const all = [];
+  for (const [w, samples] of Object.entries(db)) for (const s of samples) all.push([dist(v,s), w]);
+  if (!all.length) return null;
+  all.sort((a,b)=>a[0]-b[0]);
+  const k = all.slice(0, 5), votes = {};
+  for (const [d,w] of k) votes[w] = (votes[w]||0) + 1/(d+.05);
+  const [best] = Object.entries(votes).sort((a,b)=>b[1]-a[1])[0];
+  const nearest = k.find(x=>x[1]===best)[0];
+  const agree = k.filter(x=>x[1]===best).length;
+  return (nearest < 2.2 && agree >= Math.min(3, k.length)) ? best : null;
+}
+
+// ---------- Cámara y MediaPipe ----------
+let poser, lse, lseRec, landmarker, stream, facing = "environment", running = false, lastTs = -1;
+const video = $("video"), canvas = $("overlay"), ctx = canvas.getContext("2d");
+
+async function loadModel(){
+  $("status").textContent = "Cargando el modelo de manos…";
+  const fs = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm");
+  landmarker = await HandLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" },
+    runningMode: "VIDEO", numHands: 2
+  });
+  try {
+    $("status").textContent = "Cargando el diccionario de LSE…";
+    poser = await PoseLandmarker.createFromOptions(fs, {
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "GPU" },
+      runningMode: "VIDEO", numPoses: 1
+    });
+    lse = await loadLSE(); lseRec = new LSERecognizer(lse);
+  } catch (e) {
+    $("useLSE").checked = false; $("useLSE").disabled = true;
+    $("lseNote").textContent = "No se pudo cargar el diccionario de LSE. Funcionan solo tus signos.";
+  }
+}
+
+async function startCamera(){
+  try {
+    $("startCam").disabled = true;
+    if (!landmarker) await loadModel();
+    stream?.getTracks().forEach(t=>t.stop());
+    $("status").textContent = "Pidiendo permiso para la cámara…";
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    $("cam").classList.toggle("mirror", facing === "user");
+    $("status").textContent = "";
+    $("startCam").textContent = "Cámara activa";
+    $("flip").disabled = false; $("record").disabled = false;
+    if (!running) { running = true; requestAnimationFrame(loop); }
+  } catch (e) {
+    $("startCam").disabled = false;
+    $("status").textContent = "No se pudo abrir la cámara: " + (e.message || e) + ". Abre la app desde un enlace https y da permiso de cámara.";
+  }
+}
+$("startCam").onclick = startCamera;
+$("flip").onclick = () => { facing = facing === "user" ? "environment" : "user"; startCamera(); };
+
+// ---------- Bucle principal ----------
+let recording = null;          // { word, frames: [], until }
+let cand = null, candN = 0, lastWord = null, idle = 0;
+const STABLE = 8;              // imágenes seguidas con el mismo signo para darlo por bueno
+
+function draw(res){
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.lineWidth = 4; ctx.strokeStyle = "#f2a33a"; ctx.fillStyle = "#fff";
+  for (const lm of res.landmarks) {
+    for (const [a,b] of HAND) { ctx.beginPath(); ctx.moveTo(lm[a].x*canvas.width, lm[a].y*canvas.height); ctx.lineTo(lm[b].x*canvas.width, lm[b].y*canvas.height); ctx.stroke(); }
+    for (const p of lm) { ctx.beginPath(); ctx.arc(p.x*canvas.width, p.y*canvas.height, 4, 0, 7); ctx.fill(); }
+  }
+}
+
+function loop(){
+  if (video.readyState >= 2 && video.currentTime !== lastTs) {
+    lastTs = video.currentTime;
+    const now = performance.now();
+    const res = landmarker.detectForVideo(video, now);
+    draw(res);
+    const has = res.landmarks.length > 0;
+    if (lseRec && $("useLSE").checked && !recording) runLSE(now, res);
+    if (recording) {
+      if (performance.now() > recording.start && has) recording.frames.push(features(res));
+      $("meter").style.width = Math.min(100, recording.frames.length / 40 * 100) + "%";
+    } else if (has) {
+      idle = 0;
+      const w = classify(features(res));
+      if (w === cand) candN++; else { cand = w; candN = 1; }
+      $("badge").textContent = w || "";
+      if (w && candN === STABLE && w !== lastWord) addWord(w);
+    } else {
+      $("badge").textContent = "";
+      cand = null; candN = 0;
+      if (++idle > 10) lastWord = null;   // al bajar las manos se puede repetir el mismo signo
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Diccionario LSE ----------
+let lseLast = null, lseQuiet = 0;
+function runLSE(now, hands){
+  const pose = poser.detectForVideo(video, now);
+  const v = frameFeatures(hands, pose);
+  lseRec.push(now, v);
+  const out = lseRec.run(now);
+  if (!out) return;
+  if (!out.top.length) { if (++lseQuiet > 3) { lseLast = null; renderCands([]); } return; }
+  lseQuiet = 0;
+  renderCands(out.top);
+  if (out.stable && out.stable !== lseLast) { lseLast = out.stable; addWord(out.stable); }
+}
+// Los tres signos más probables, para tocar el correcto si no se añadió solo.
+function renderCands(top){
+  $("cands").replaceChildren(...top.map(c => {
+    const b = document.createElement("button");
+    const w = document.createElement("b"); w.textContent = c.label;
+    const s = document.createElement("small"); s.textContent = Math.round(c.p * 100) + "%";
+    b.append(w, s); b.onclick = () => addWord(c.label); return b;
+  }));
+}
+
+// ---------- Frase ----------
+let words = [];
+const renderPhrase = () => $("phrase").textContent = words.join(" ");
+function addWord(w){ words.push(w); lastWord = w; renderPhrase(); navigator.vibrate?.(40); }
+$("undo").onclick = () => { words.pop(); renderPhrase(); };
+$("clear").onclick = () => { words = []; renderPhrase(); };
+$("speak").onclick = () => {
+  const text = words.join(" ");
+  if (!text || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "es-ES";
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+};
+
+// ---------- Grabar signos ----------
+$("record").onclick = async () => {
+  const word = $("word").value.trim();
+  if (!word) { $("word").focus(); return; }
+  $("record").disabled = true;
+  for (const n of [3,2,1]) { $("count").textContent = n; await new Promise(r=>setTimeout(r,700)); }
+  $("count").textContent = "";
+  recording = { word, frames: [], start: performance.now() };
+  await new Promise(r=>setTimeout(r,2000));
+  const { frames } = recording; recording = null;
+  $("meter").style.width = "0";
+  $("record").disabled = false;
+  if (frames.length < 8) { $("bmsg").textContent = "No se vieron bien las manos. Prueba con más luz y las manos dentro del recuadro."; return; }
+  // Guardamos unas 12 imágenes repartidas por la grabación para que no pese demasiado.
+  const step = Math.max(1, Math.floor(frames.length / 12));
+  (db[word] ||= []).push(...frames.filter((_,i)=>i%step===0));
+  $("bmsg").textContent = `Guardado «${word}».`;
+  save();
+};
+
+// ---------- Copia de seguridad ----------
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText($("backup").value); $("bmsg").textContent = "Copiado."; } catch { $("backup").select(); $("bmsg").textContent = "Selecciona el texto y cópialo a mano."; } };
+$("import").onclick = () => {
+  try { const d = JSON.parse($("backup").value); for (const [w,s] of Object.entries(d)) if (Array.isArray(s)) (db[w] ||= []).push(...s); save(); $("bmsg").textContent = "Importado."; }
+  catch { $("bmsg").textContent = "Ese texto no es una copia válida."; }
+};
+$("wipe").onclick = () => {
+  if ($("wipe").dataset.sure) { db = {}; save(); $("wipe").textContent = "Borrar todos"; delete $("wipe").dataset.sure; $("bmsg").textContent = "Borrados."; }
+  else { $("wipe").dataset.sure = 1; $("wipe").textContent = "¿Seguro? Pulsa otra vez"; }
+};
+
+// ---------- Escuchar (voz a texto) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec, listening = false;
+if (!SR) { $("listen").disabled = true; $("srNote").textContent = "Este navegador no permite pasar voz a texto. Prueba con Chrome en Android o Safari en iPhone."; }
+else {
+  rec = new SR(); rec.lang = "es-ES"; rec.continuous = true; rec.interimResults = true;
+  let finalText = "";
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t + " "; else interim += t;
+    }
+    const el = $("heard"); el.textContent = finalText;
+    if (interim) { const i = document.createElement("i"); i.textContent = interim; el.append(i); }
+  };
+  rec.onend = () => { if (listening) try { rec.start(); } catch {} };
+  rec.onerror = e => { if (e.error === "not-allowed") { listening = false; $("listen").textContent = "Escuchar"; $("srNote").textContent = "Hace falta permiso de micrófono."; } };
+  $("listen").onclick = () => {
+    listening = !listening;
+    $("listen").textContent = listening ? "Dejar de escuchar" : "Escuchar";
+    $("listen").className = listening ? "hot" : "";
+    try { listening ? rec.start() : rec.stop(); } catch {}
+  };
+  $("clearHeard").onclick = () => { finalText = ""; $("heard").textContent = ""; };
+}
+
+// ---------- Pestañas ----------
+function tab(which){
+  $("talk").hidden = which !== "talk"; $("signs").hidden = which !== "signs";
+  $("tabTalk").setAttribute("aria-pressed", which === "talk");
+  $("tabSigns").setAttribute("aria-pressed", which === "signs");
+}
+$("tabTalk").onclick = () => tab("talk");
+$("tabSigns").onclick = () => tab("signs");
+
+renderList();
+}
+</script>
+</body>
+</html>
